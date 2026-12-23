@@ -15,7 +15,9 @@ volatile uint32_t received_size = 0;
 volatile bool overflow = false;
 sample current{};
 sample cached{};
-bool recognized = false;
+constexpr uint8_t no_card = 0xFF;
+uint8_t last_card = no_card;
+uint32_t disabled_ms = 0;
 bool attempted = false;
 pnxtypes::status initialization = pnxtypes::status::not_initialized;
 
@@ -27,7 +29,7 @@ void publish() noexcept
     TX_RESTORE
 }
 
-uint8_t accept(const rfid::data& data) noexcept
+uint8_t accept(const rfid::data& data, uint32_t now) noexcept
 {
     const auto value = data[0];
     if (value != 0x00 && value != 0x01)
@@ -42,11 +44,19 @@ uint8_t accept(const rfid::data& data) noexcept
         }
     }
     const bool enabled = value == 0;
-    if (recognized && remotes::enabled() == enabled)
+    if (last_card == value)
     {
         return 0;
     }
-    recognized = true;
+    last_card = value;
+    if (!enabled)
+    {
+        if (!remotes::enabled())
+        {
+            return 0;
+        }
+        disabled_ms = now;
+    }
     remotes::set_enabled(enabled);
     return enabled ? 2 : 1;
 }
@@ -133,7 +143,7 @@ void run(ULONG)
         {
             current.online = false;
             // Re-arm the next presentation; losing the card never changes remote permission.
-            recognized = false;
+            last_card = no_card;
             current.last_status = rx_failed ? bsp::usart::rx_status(port) : status::timeout;
             pending = false;
             decoder.reset();
@@ -156,7 +166,7 @@ void run(ULONG)
                 wait_ms = user_config::rfid::poll_ms;
                 current.online = false;
                 // Re-arm the next presentation; losing the card never changes remote permission.
-                recognized = false;
+                last_card = no_card;
                 current.last_status = status::error;
             }
             else if (result == decode_result::success)
@@ -169,12 +179,18 @@ void run(ULONG)
                 ++current.sequence;
                 current.online = true;
                 current.last_status = status::ok;
-                const auto beeps = accept(data);
+                const auto beeps = accept(data, now);
                 if (beeps != 0)
                 {
                     current.buzzer_status = sound.play(beeps, now);
                 }
             }
+        }
+        // Keep last_card latched so a held entry card cannot immediately disable again.
+        if (!remotes::enabled() && now - disabled_ms >= 60000U)
+        {
+            remotes::set_enabled(true);
+            current.buzzer_status = sound.play(2, now);
         }
         // Protocol has no transaction ID. Require a quiet interval after a timeout.
         if (!pending && count != 0)
@@ -194,7 +210,7 @@ void run(ULONG)
             {
                 current.online = false;
                 // Re-arm the next presentation; losing the card never changes remote permission.
-                recognized = false;
+                last_card = no_card;
                 current.last_status = status::error;
             }
             sent_ms = HAL_GetTick();
