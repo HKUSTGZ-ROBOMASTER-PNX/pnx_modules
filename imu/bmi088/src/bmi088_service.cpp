@@ -50,6 +50,8 @@ void run(ULONG)
     parameters.initial_bias_stddev = cfg::eskf::initial_bias_stddev;
     parameters.min_bias_stddev = cfg::eskf::min_bias_stddev;
 
+    // Keep the calibrated gyro offset across sensor retries, but restart unfinished sampling.
+    bool calibration_complete = !cfg::calibrate_on_start;
     for (;;)
     {
         imu::bmi088_heater::disable();
@@ -64,7 +66,6 @@ void run(ULONG)
         uint32_t last_temperature_ms = started_ms - user_config::bmi088_heater.period_ms;
         uint64_t last_sample_us = bsp::dwt::timeline_us();
         imu::bmi088::calibration calibration{};
-        bool calibration_complete = !cfg::calibrate_on_start;
         bool warmup_complete = !user_config::bmi088_heater_enabled;
 
         while (result == status::ok)

@@ -45,6 +45,11 @@ const auto result = subscriber.read(data);
 角度为 rad、角速度为 rad/s、加速度为 m/s²（包含重力）。BMI088 / BMI270 四元数为 NWU Body-to-World、
 WXYZ；DMIMU 沿用设备坐标约定。
 
+BMI088 启用 `ahrs.calibrate_on_start` 时，每次 MCU 启动只需成功完成一次静态标定。
+首次标定失败或中断后会重新采样。标定成功后，传感器故障恢复沿用本次启动得到的陀螺仪零偏。
+关闭该选项时使用 `ahrs.gyro_offset`。两种情况下，恢复时都会重置 ESKF，航向参考重新建立。
+启用温控时仍需等待温度稳定。
+
 温控固定使用板载 BMI088 加热资源；独立启动时传入温控参数、线程配置与静态线程栈：
 `imu::bmi088_heater::init(thermal, config, stack, sizeof(stack))`。
 两块板的保温 PID 分别在 `boards.<板型>.bmi088_thermal` 中配置 `kp`、`ki`、`kd` 和
