@@ -234,7 +234,7 @@ pnxtypes::status bmi088::calibrate(calibration& progress, math::vector3 gyro, ma
     constexpr float max_accel_norm_error = 1.5f;
     constexpr float max_gyro_mean_norm = 0.03f;
     constexpr float max_gyro_stddev = 0.03f;
-    constexpr float max_accel_norm_stddev = 0.3f;
+    constexpr float max_accel_norm_stddev = 0.45f;
 
     // read_gyro() subtracts the existing bias; calibration estimates the full raw bias.
     gyro = math::add(gyro, gyro_offset);
